@@ -69,7 +69,7 @@ describe('runShipProof and formatters', () => {
     expect(r1.receiptHash).toBe(r2.receiptHash);
 
     const pretty = formatPretty(r1);
-    expect(pretty).toContain('ShipProof v1.0.0 — PASS');
+    expect(pretty).toContain('ShipProof v1.3.0 — PASS');
     expect(pretty).toContain(`sha256:${r1.receiptHash}`);
 
     const parsedJson = JSON.parse(formatJson(r1)) as typeof r1;
