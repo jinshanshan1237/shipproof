@@ -31,7 +31,7 @@ describe('shipproof CLI', () => {
   it('prints version and help', () => {
     const ver = spawnSync(process.execPath, [cliEntry, '--version'], { encoding: 'utf8' });
     expect(ver.status).toBe(0);
-    expect(ver.stdout.trim()).toBe('1.0.0');
+    expect(ver.stdout.trim()).toBe('1.3.0');
 
     const help = spawnSync(process.execPath, [cliEntry, '--help'], { encoding: 'utf8' });
     expect(help.status).toBe(0);
@@ -61,7 +61,7 @@ describe('shipproof CLI', () => {
       join(dir, 'package.json'),
       JSON.stringify({
         name: '@mohmad-dev/cli-fixture',
-        version: '1.0.0',
+        version: '1.3.0',
         description: 'Fixture package for CLI integration check',
         license: 'MIT',
         repository: 'https://github.com/mohmad-dev/cli-fixture',
