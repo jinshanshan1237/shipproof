@@ -15,7 +15,7 @@ import type {
   ShipProofReceipt,
 } from './types.js';
 
-export const SHIPPROOF_VERSION = '1.0.0';
+export const SHIPPROOF_VERSION = '1.3.0';
 
 const ALL_CHECKS: CheckName[] = ['git', 'manifest', 'docs', 'security', 'ci'];
 
