@@ -18,3 +18,5 @@ export type {
   ShipProofConfig,
   ShipProofReceipt,
 } from './types.js';
+
+export { checkLockfile } from './checks/release.js';
