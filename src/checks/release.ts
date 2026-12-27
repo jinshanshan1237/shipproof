@@ -83,3 +83,35 @@ export function checkEngines(targetDir: string): Finding[] {
   }
   return findings;
 }
+
+const RELEASE_SCRIPTS = ['test', 'build'] as const;
+
+/**
+ * A releasable package needs a test command CI can run and (for compiled
+ * packages) a build command. Also flags placeholder scripts npm generates
+ * (`echo "Error: no test specified"`) that always fail.
+ */
+export function checkScripts(targetDir: string): Finding[] {
+  const pkg = readPkg(targetDir);
+  if (!pkg) return [];
+  const scripts = (pkg.scripts && typeof pkg.scripts === 'object')
+    ? pkg.scripts as Record<string, unknown> : {};
+  const findings: Finding[] = [];
+  for (const name of RELEASE_SCRIPTS) {
+    const value = scripts[name];
+    if (typeof value !== 'string' || !value.trim()) {
+      findings.push({ id: `ci.missing-${name}-script`, check: 'ci', severity: 'warn',
+        file: 'package.json',
+        message: `package.json has no "${name}" script.`,
+        fixHint: name === 'test'
+          ? 'Add a "test" script so CI can verify the package before release.'
+          : 'Add a "build" script that produces the published artifacts.' });
+    } else if (/no test specified/i.test(value)) {
+      findings.push({ id: 'ci.placeholder-test-script', check: 'ci', severity: 'error',
+        file: 'package.json',
+        message: 'The "test" script is still the npm placeholder that always fails.',
+        fixHint: 'Replace it with your real test runner command.' });
+    }
+  }
+  return findings;
+}

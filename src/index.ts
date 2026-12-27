@@ -22,3 +22,5 @@ export type {
 export { checkLockfile } from './checks/release.js';
 
 export { checkEngines } from './checks/release.js';
+
+export { checkScripts } from './checks/release.js';
