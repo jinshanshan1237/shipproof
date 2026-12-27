@@ -44,3 +44,42 @@ export function checkLockfile(targetDir: string): Finding[] {
   }
   return findings;
 }
+
+const KNOWN_PACKAGE_MANAGERS = ['npm', 'yarn', 'pnpm', 'bun'];
+
+/**
+ * Consumers need to know which Node versions a package supports: warn when
+ * `engines.node` is absent or unparsable, and when `packageManager` names
+ * a manager/version pin that cannot be understood by Corepack.
+ */
+export function checkEngines(targetDir: string): Finding[] {
+  const pkg = readPkg(targetDir);
+  if (!pkg) return [];
+  const findings: Finding[] = [];
+  const engines = (pkg.engines && typeof pkg.engines === 'object')
+    ? pkg.engines as Record<string, unknown> : undefined;
+  const node = engines?.node;
+  if (typeof node !== 'string' || !node.trim()) {
+    findings.push({ id: 'manifest.missing-engines', check: 'manifest', severity: 'warn',
+      file: 'package.json',
+      message: 'package.json does not declare "engines.node".',
+      fixHint: 'Declare the supported range, e.g. "engines": { "node": ">=18" }.' });
+  } else if (!/^(>=?|<=?|\^|~|=)?\s*v?\d+(\.\d+){0,2}(\s*(\|\||-)\s*(>=?|<=?|\^|~|=)?\s*v?\d+(\.\d+){0,2})*$/.test(node.trim())
+      && node.trim() !== '*') {
+    findings.push({ id: 'manifest.invalid-engines', check: 'manifest', severity: 'warn',
+      file: 'package.json',
+      message: `"engines.node" value "${node}" does not look like a semver range.`,
+      fixHint: 'Use a range such as ">=18", "^20.0.0" or "18.x" style bounds npm understands.' });
+  }
+  if (pkg.packageManager !== undefined) {
+    const pm = typeof pkg.packageManager === 'string' ? pkg.packageManager : '';
+    const m = /^([a-z]+)@(\d+\.\d+\.\d+.*)$/.exec(pm.trim());
+    if (!m || !KNOWN_PACKAGE_MANAGERS.includes(m[1] ?? '')) {
+      findings.push({ id: 'manifest.invalid-package-manager', check: 'manifest', severity: 'warn',
+        file: 'package.json',
+        message: `"packageManager" value "${String(pkg.packageManager)}" is not a known "<manager>@<version>" pin.`,
+        fixHint: 'Use e.g. "packageManager": "pnpm@9.0.0" so Corepack can provision it.' });
+    }
+  }
+  return findings;
+}
