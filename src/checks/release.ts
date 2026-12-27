@@ -115,3 +115,59 @@ export function checkScripts(targetDir: string): Finding[] {
   }
   return findings;
 }
+
+function urlOf(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') {
+    const url = (value as Record<string, unknown>).url;
+    if (typeof url === 'string') return url;
+  }
+  return null;
+}
+
+/**
+ * npm renders repository/homepage/bugs links on the package page; broken
+ * or non-HTTPS values (or a git SSH URL consumers cannot open) erode
+ * trust and break provenance tooling.
+ */
+export function checkRepositoryUrls(targetDir: string): Finding[] {
+  const pkg = readPkg(targetDir);
+  if (!pkg) return [];
+  const findings: Finding[] = [];
+  const fields: Array<[string, unknown]> = [
+    ['repository', pkg.repository], ['homepage', pkg.homepage], ['bugs', pkg.bugs],
+  ];
+  for (const [field, value] of fields) {
+    if (value === undefined) continue;
+    const raw = urlOf(value);
+    if (!raw || !raw.trim()) {
+      findings.push({ id: 'manifest.invalid-url', check: 'manifest', severity: 'warn',
+        file: 'package.json',
+        message: `"${field}" does not contain a URL string.`,
+        fixHint: `Set "${field}" to a full https:// URL.` });
+      continue;
+    }
+    const url = raw.trim().replace(/^git\+/, '');
+    if (/^git@[^:]+:/.test(url) || url.startsWith('ssh://')) {
+      findings.push({ id: 'manifest.ssh-repository-url', check: 'manifest', severity: 'warn',
+        file: 'package.json',
+        message: `"${field}" uses an SSH git URL ("${raw}") that package consumers cannot open in a browser.`,
+        fixHint: 'Use the https:// clone URL; npm derives the web link from it.' });
+      continue;
+    }
+    let parsed: URL | null = null;
+    try { parsed = new URL(url); } catch { parsed = null; }
+    if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) {
+      findings.push({ id: 'manifest.invalid-url', check: 'manifest', severity: 'warn',
+        file: 'package.json',
+        message: `"${field}" value "${raw}" is not a valid http(s) URL.`,
+        fixHint: `Set "${field}" to a full https:// URL.` });
+    } else if (parsed.protocol === 'http:') {
+      findings.push({ id: 'manifest.insecure-url', check: 'manifest', severity: 'info',
+        file: 'package.json',
+        message: `"${field}" uses http:// instead of https://.`,
+        fixHint: 'Switch the link to https://.' });
+    }
+  }
+  return findings;
+}
