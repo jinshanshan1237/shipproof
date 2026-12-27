@@ -26,3 +26,5 @@ export { checkEngines } from './checks/release.js';
 export { checkScripts } from './checks/release.js';
 
 export { checkRepositoryUrls } from './checks/release.js';
+
+export { checkLicenseConsistency, detectLicenseSpdx } from './checks/release.js';

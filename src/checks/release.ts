@@ -171,3 +171,39 @@ export function checkRepositoryUrls(targetDir: string): Finding[] {
   }
   return findings;
 }
+
+const LICENSE_SIGNATURES: Array<{ spdx: string; pattern: RegExp }> = [
+  { spdx: 'MIT', pattern: /MIT License|Permission is hereby granted, free of charge/i },
+  { spdx: 'Apache-2.0', pattern: /Apache License[\s\S]{0,40}Version 2\.0/i },
+  { spdx: 'GPL-3.0', pattern: /GNU GENERAL PUBLIC LICENSE[\s\S]{0,40}Version 3/i },
+  { spdx: 'GPL-2.0', pattern: /GNU GENERAL PUBLIC LICENSE[\s\S]{0,40}Version 2/i },
+  { spdx: 'BSD-3-Clause', pattern: /Redistribution and use in source and binary forms[\s\S]*Neither the name/i },
+  { spdx: 'ISC', pattern: /ISC License|Permission to use, copy, modify, and\/or distribute/i },
+];
+
+/** Detect the license family from LICENSE file text (best-effort). */
+export function detectLicenseSpdx(text: string): string | null {
+  for (const sig of LICENSE_SIGNATURES) if (sig.pattern.test(text)) return sig.spdx;
+  return null;
+}
+
+/**
+ * The SPDX id in package.json and the actual LICENSE text must agree —
+ * a mismatch (declared MIT, shipped GPL text) is a legal landmine for
+ * consumers and fails most corporate license scanners.
+ */
+export function checkLicenseConsistency(targetDir: string): Finding[] {
+  const pkg = readPkg(targetDir);
+  const licensePath = ['LICENSE', 'LICENSE.md', 'LICENSE.txt']
+    .map((f) => join(targetDir, f)).find((p) => existsSync(p));
+  if (!pkg || !licensePath || typeof pkg.license !== 'string') return [];
+  const detected = detectLicenseSpdx(readFileSync(licensePath, 'utf8'));
+  if (!detected) return [];
+  const declared = pkg.license.trim();
+  const normalize = (s: string) => s.toUpperCase().replace(/-ONLY$|-OR-LATER$/, '');
+  if (normalize(declared) === normalize(detected)) return [];
+  return [{ id: 'docs.license-mismatch', check: 'docs', severity: 'error',
+    file: 'LICENSE',
+    message: `package.json declares license "${declared}" but the LICENSE file text looks like ${detected}.`,
+    fixHint: 'Make the declared SPDX id and the shipped LICENSE text agree.' }];
+}
