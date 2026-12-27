@@ -207,3 +207,44 @@ export function checkLicenseConsistency(targetDir: string): Finding[] {
     message: `package.json declares license "${declared}" but the LICENSE file text looks like ${detected}.`,
     fixHint: 'Make the declared SPDX id and the shipped LICENSE text agree.' }];
 }
+
+const RISKY_FILES_ENTRIES = ['.env', '.git', 'node_modules', 'src'];
+
+/**
+ * Publishing foot-guns: a scoped package without
+ * `publishConfig.access: "public"` fails (or worse, publishes restricted),
+ * a missing `files` allowlist ships the whole repo, and allowlisting
+ * secrets/source directories leaks them into the tarball.
+ */
+export function checkPublishConfig(targetDir: string): Finding[] {
+  const pkg = readPkg(targetDir);
+  if (!pkg || pkg.private === true) return [];
+  const findings: Finding[] = [];
+  const name = typeof pkg.name === 'string' ? pkg.name : '';
+  const publishConfig = (pkg.publishConfig && typeof pkg.publishConfig === 'object')
+    ? pkg.publishConfig as Record<string, unknown> : undefined;
+  if (name.startsWith('@') && publishConfig?.access !== 'public') {
+    findings.push({ id: 'manifest.scoped-not-public', check: 'manifest', severity: 'warn',
+      file: 'package.json',
+      message: `Scoped package "${name}" has no publishConfig.access = "public"; npm publishes scoped packages as restricted by default.`,
+      fixHint: 'Add "publishConfig": { "access": "public" } or publish with --access public.' });
+  }
+  if (!Array.isArray(pkg.files) || pkg.files.length === 0) {
+    findings.push({ id: 'manifest.missing-files-allowlist', check: 'manifest', severity: 'warn',
+      file: 'package.json',
+      message: 'package.json has no "files" allowlist; npm will pack almost the entire directory.',
+      fixHint: 'Add "files": ["dist", "README.md", "LICENSE"] (adjust to your build output).' });
+  } else {
+    for (const entry of pkg.files) {
+      if (typeof entry !== 'string') continue;
+      const clean = entry.replace(/^\.\//, '').replace(/\/+$/, '');
+      if (RISKY_FILES_ENTRIES.includes(clean) || clean.startsWith('.env')) {
+        findings.push({ id: 'security.risky-files-entry', check: 'security', severity: 'error',
+          file: 'package.json',
+          message: `"files" allowlists "${entry}", which would leak it into the published tarball.`,
+          fixHint: `Remove "${entry}" from "files" and rotate any secret it contained.` });
+      }
+    }
+  }
+  return findings;
+}

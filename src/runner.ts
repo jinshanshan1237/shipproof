@@ -6,6 +6,14 @@ import { checkDocs } from './checks/docs.js';
 import { checkGit } from './checks/git.js';
 import { checkManifest } from './checks/manifest.js';
 import { checkSecurity } from './checks/security.js';
+import {
+  checkEngines,
+  checkLicenseConsistency,
+  checkLockfile,
+  checkPublishConfig,
+  checkRepositoryUrls,
+  checkScripts,
+} from './checks/release.js';
 import { loadConfig } from './config.js';
 import type {
   CheckName,
@@ -106,6 +114,10 @@ export function runShipProof(targetDir = '.', options: RunShipProofOptions = {})
     checksRun.push('manifest');
     const manifestRes = checkManifest(root);
     findings.push(...manifestRes.findings);
+    findings.push(...checkLockfile(root));
+    findings.push(...checkEngines(root));
+    findings.push(...checkRepositoryUrls(root));
+    findings.push(...checkPublishConfig(root));
     projectName = manifestRes.projectName;
     projectVersion = manifestRes.projectVersion;
   }
@@ -113,6 +125,7 @@ export function runShipProof(targetDir = '.', options: RunShipProofOptions = {})
   if (!skipSet.has('docs')) {
     checksRun.push('docs');
     findings.push(...checkDocs(root, { projectVersion }));
+    findings.push(...checkLicenseConsistency(root));
   }
 
   if (!skipSet.has('security')) {
@@ -123,6 +136,7 @@ export function runShipProof(targetDir = '.', options: RunShipProofOptions = {})
   if (!skipSet.has('ci')) {
     checksRun.push('ci');
     findings.push(...checkCi(root, ignore));
+    findings.push(...checkScripts(root));
   }
 
   const normalizedFindings: Finding[] = findings.map((f) => {
