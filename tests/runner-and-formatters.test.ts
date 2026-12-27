@@ -20,6 +20,7 @@ function createCleanProject(): string {
   writeFileSync(join(dir, '.github/workflows/ci.yml'), 'name: CI\n');
   writeFileSync(join(dir, 'tests/app.test.ts'), 'export {};\n');
   writeFileSync(join(dir, 'LICENSE'), 'MIT License\n');
+  writeFileSync(join(dir, 'package-lock.json'), '{}\n');
   writeFileSync(join(dir, 'CHANGELOG.md'), '## 1.0.0\n- Initial release\n');
   writeFileSync(join(dir, 'CONTRIBUTING.md'), '# Contributing\n');
   writeFileSync(join(dir, 'SECURITY.md'), '# Security\n');
@@ -37,6 +38,10 @@ function createCleanProject(): string {
       license: 'MIT',
       repository: 'https://github.com/mohmad-dev/clean-fixture',
       main: './dist/index.js',
+      engines: { node: '>=18' },
+      scripts: { test: 'vitest run', build: 'tsup' },
+      files: ['dist', 'README.md', 'LICENSE'],
+      publishConfig: { access: 'public' },
     }),
   );
 
